@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101b17"><title>Digital Menu</title><link rel="stylesheet" href="/styles.css"></head>
+<body><header class="topbar"><a class="brand" href="/">DIGITAL<span> MENU</span></a><div id="table-label" class="muted"></div><a href="/login" class="staff-link">Staff login</a></header>
+<main class="customer-wrap"><section class="hero"><p class="eyebrow">FRESH • DELICIOUS • MADE FOR YOU</p><h1>Good food.<br><em>Good moments.</em></h1><p>Explore our menu and order directly from your table.</p></section>
+<div class="menu-toolbar"><div><h2>Our menu</h2><p class="muted">Choose your favourites</p></div><div id="categories" class="categories"></div></div><section id="menu" class="menu-grid"></section>
+</main><button id="cart-fab" class="cart-fab" onclick="openCart()">Your order <span id="cart-count">0</span></button>
+<div id="cart-modal" class="modal hidden"><div class="modal-card"><button class="close" onclick="closeCart()">×</button><h2>Your order</h2><div id="cart-items"></div><label>Your name (optional)<input id="customer-name" placeholder="Name"></label><label>Order note<textarea id="order-notes" placeholder="Any special request?"></textarea></label><div class="total-row"><strong>Total</strong><strong id="cart-total">0 RWF</strong></div><button class="primary full" onclick="placeOrder()">Place order</button><p id="cart-message" class="muted"></p></div></div>
+<script src="/socket.io/socket.io.js"></script><script src="/app.js"></script></body></html>

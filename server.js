@@ -40,13 +40,17 @@ const emitOrder = order => io.emit("order:update", order);
 
 async function printTicket(order, { reprint=false } = {}) {
   const jobs = col("printJobs");
-  const job = { orderId: order._id, orderNumber: order.orderNumber, status:"printing", attempts:0, createdAt:new Date(), reprint };
+  const enabled = String(process.env.PRINTER_ENABLED || "false").toLowerCase() === "true";
+  const printerInterface = String(process.env.PRINTER_INTERFACE || "").trim();
+  const job = { orderId: order._id, orderNumber: order.orderNumber, status: enabled && printerInterface ? "printing" : "waiting_for_printer", attempts:0, createdAt:new Date(), reprint };
   const result = await jobs.insertOne(job);
+  if (!enabled || !printerInterface) {
+    return { success:false, waiting:true, jobId:String(result.insertedId), error:"Order saved. Connect and configure a kitchen printer, then retry this ticket." };
+  }
   try {
-    const type = String(process.env.PRINTER_TYPE || "network").toLowerCase();
     const printer = new ThermalPrinter({
       type: PrinterTypes.EPSON,
-      interface: process.env.PRINTER_INTERFACE || "tcp://127.0.0.1:9100",
+      interface: printerInterface,
       width: Number(process.env.PRINTER_WIDTH || 48),
       characterSet: "PC437_USA",
       removeSpecialCharacters: false,
@@ -204,15 +208,20 @@ app.post("/api/manager/staff", requireRole("manager"), async(req,res)=>{
 app.get("/api/manager/staff", requireRole("manager"), async(req,res)=>res.json((await col("users").find({}, {projection:{passwordHash:0}}).toArray()).map(safeUser)));
 
 app.get("/api/printer/status", requireRole("manager","printer"), async(req,res)=>{
+  const enabled=String(process.env.PRINTER_ENABLED||"false").toLowerCase()==="true";
+  const printerInterface=String(process.env.PRINTER_INTERFACE||"").trim();
+  if(!enabled || !printerInterface) return res.json({configured:false,connected:false,type:process.env.PRINTER_TYPE||"network",interface:"Not configured",message:"No printer selected yet. Orders are saved and print tickets wait until a printer is configured."});
   try {
-    const printer=new ThermalPrinter({type:PrinterTypes.EPSON,interface:process.env.PRINTER_INTERFACE||"tcp://127.0.0.1:9100"});
-    res.json({connected:await printer.isPrinterConnected(),type:process.env.PRINTER_TYPE||"network",interface:process.env.PRINTER_INTERFACE||"Not configured"});
-  } catch(err){res.json({connected:false,error:err.message});}
+    const printer=new ThermalPrinter({type:PrinterTypes.EPSON,interface:printerInterface});
+    res.json({configured:true,connected:await printer.isPrinterConnected(),type:process.env.PRINTER_TYPE||"network",interface:printerInterface});
+  } catch(err){res.json({configured:true,connected:false,error:err.message});}
 });
 app.get("/api/printer/jobs", requireRole("manager","printer"), async(req,res)=>res.json(await col("printJobs").find({}).sort({createdAt:-1}).limit(100).toArray()));
 app.post("/api/printer/test", requireRole("manager","printer"), async(req,res)=>{
   try {
-    const printer=new ThermalPrinter({type:PrinterTypes.EPSON,interface:process.env.PRINTER_INTERFACE||"tcp://127.0.0.1:9100"});
+    const printerInterface=String(process.env.PRINTER_INTERFACE||"").trim();
+    if(String(process.env.PRINTER_ENABLED||"false").toLowerCase()!=="true" || !printerInterface) return res.status(409).json({error:"Printer is not configured yet. Set PRINTER_ENABLED=true and PRINTER_INTERFACE in .env after connecting your printer."});
+    const printer=new ThermalPrinter({type:PrinterTypes.EPSON,interface:printerInterface});
     if(!await printer.isPrinterConnected()) return res.status(503).json({error:"Printer is not connected."});
     printer.alignCenter(); printer.println(process.env.RESTAURANT_NAME||"DIGITAL RESTAURANT"); printer.println("PRINTER TEST"); printer.println(new Date().toLocaleString()); printer.cut(); await printer.execute();
     res.json({success:true});
@@ -223,7 +232,7 @@ app.post("/api/printer/reprint/:id", requireRole("manager","printer"), async(req
   const order=await col("orders").findOne({_id:new ObjectId(req.params.id)});
   if(!order) return res.status(404).json({error:"Order not found."});
   const result=await printTicket(order,{reprint:true});
-  res.status(result.success?200:503).json(result);
+  res.status(result.success?200:result.waiting?202:503).json(result);
 });
 
 app.get("/login", (req,res)=>res.sendFile(require("path").join(__dirname,"public","login.html")));

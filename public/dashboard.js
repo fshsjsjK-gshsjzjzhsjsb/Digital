@@ -19,4 +19,5 @@ window.payment=async id=>{await api("/api/orders/"+id+"/payment",{method:"PATCH"
 window.toggleItem=async(id,active)=>{await api("/api/manager/menu/"+id,{method:"PATCH",body:JSON.stringify({active})});render("menu");};
 window.showQR=async id=>{const d=await api("/api/manager/tables/"+id+"/qr");$("qr-"+id).innerHTML='<img class="qr-img" src="'+d.qrUrl+'" alt="Table QR code"><a download="table-qr.png" href="'+d.qrUrl+'">Download QR</a>';};
 window.testPrint=async()=>{try{await api("/api/printer/test",{method:"POST"});alert("Test ticket sent.");}catch(e){alert(e.message);}};
+window.reprint=async id=>{try{const d=await api("/api/printer/reprint/"+id,{method:"POST"});alert(d.success?"Ticket printed.":"Print failed: "+(d.error||"Unknown error"));render("printer");}catch(e){alert(e.message);}};
 init();
